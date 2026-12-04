@@ -4,7 +4,7 @@ let csrfToken: string | null = null;
 let csrfTokenPromise: Promise<string> | null = null;
 
 function normalizeBaseUrl(rawBaseUrl: string) {
-    const trimmed = rawBaseUrl.replace(/\\/+$/, "");
+    const trimmed = rawBaseUrl.replace(/\/+$/, "");
     return `${trimmed}/`;
 }
 
@@ -15,7 +15,7 @@ function getBaseUrl() {
 }
 
 function resolveApiUrl(endpoint: string) {
-    if (/^https?:\\/\\//.test(endpoint)) return endpoint;
+    if (/^https?:\/\//.test(endpoint)) return endpoint;
     const baseUrl = getBaseUrl();
     const sanitizedEndpoint = endpoint.startsWith("/") ? endpoint.slice(1) : endpoint;
     return new URL(sanitizedEndpoint, baseUrl).toString();
