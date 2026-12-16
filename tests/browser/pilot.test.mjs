@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
@@ -107,15 +108,23 @@ async function start(t, width, role = "representative") {
                 return reply({ my_answers: state.answers, answer_revision: "r" + (++state.revision) }, 201);
             }
             if (path === "/representative/bills/119-HR-77/office-update") {
-                if (body.base_revision !== (state.office.published?.revision ?? 0)) {
+                if (state.officeFailure) return error("Use plain text up to 1,200 characters.", state.officeFailure);
+                const previous = state.office.published;
+                if (previous && previous.intent === body.intent && previous.statement === body.statement.trim() &&
+                    [previous.revision - 1, previous.revision].includes(body.base_revision)) return reply(state.office);
+                if (body.base_revision !== (previous?.revision ?? 0)) {
                     return error("A newer office update is available.", 409);
                 }
                 const published = {
                     member_id: state.office.member_id, member_name: state.office.member_name, intent: body.intent,
-                    statement: body.statement, revision: body.base_revision + 1, published_at: "2026-05-22T14:50:00Z",
+                    statement: body.statement.trim(), revision: body.base_revision + 1, published_at: "2026-05-22T14:50:00Z",
                 };
                 state.office = { ...state.office, published };
                 state.detail = { ...state.detail, updates: [published] };
+                if (state.dropReceipt) {
+                    state.dropReceipt = false;
+                    return route.abort("connectionreset");
+                }
                 return reply(state.office);
             }
         }
@@ -137,6 +146,13 @@ async function fits(page, width) {
     assert.ok(layout.content <= width + 1, JSON.stringify(layout));
 }
 
+// Only the isolated context and its synthetic responses can reach these screenshots.
+async function capture(page, width, name) {
+    const folder = process.env.DLS_SCREENSHOTS;
+    if (!folder) return;
+    await page.screenshot({ fullPage: true, animations: "disabled", path: join(folder, name + "-" + width + ".png") });
+}
+
 for (const width of [1366, 390, 320]) {
     test(width + "px • Senate overview, frozen vote, current counts and closed pilot", async t => {
         const { page, state } = await start(t, width);
@@ -154,6 +170,7 @@ for (const width of [1366, 390, 320]) {
         await seen(panel, "46.2%");
         await seen(panel, "Your office");
         await fits(page, width);
+        await capture(page, width, "senate-before-vote");
         await current.press("Space");
         await panel.getByText("statewide participants now").waitFor();
         assert.equal(await current.getAttribute("aria-pressed"), "true");
@@ -173,6 +190,7 @@ for (const width of [1366, 390, 320]) {
         assert.equal(await panel.locator("dd, svg, button").count(), 0);
         assert.doesNotMatch(await panel.innerText(), /TN-06|TN-07|%|decided responses/);
         await fits(page, width);
+        await capture(page, width, "senate-closed-pilot");
         await page.goto(origin + "/dashboard");
         await page.getByText(/rankings are private/).waitFor();
         assert.equal(await page.locator("dd").count(), 0);
@@ -203,6 +221,7 @@ for (const width of [1366, 390, 320]) {
         assert.deepEqual(await panel.locator("dd").allTextContents(), ["6", "0", "0"]);
         assert.doesNotMatch(await panel.innerText(), /TN-06|TN-07|%/);
         await fits(page, width);
+        await capture(page, width, "senate-state-only");
         await button(page, "Hide feedback").click();
         state.denied = true;
         await open.click();
@@ -256,6 +275,49 @@ for (const width of [1366, 390, 320]) {
         assert.equal(state.writes.length, 2);
     });
 
+    test(width + "px • validation, service outage and lost office receipt preserve one publication", async t => {
+        const { page, state } = await start(t, width);
+        state.detail = { ...senate, passage: null };
+        await page.goto(origin + detailPath);
+        const editor = region(page, "Office publishing");
+        await button(editor, "Write office update").click();
+        await radio(editor, "No").check();
+        const note = editor.getByRole("textbox");
+        await note.fill("First draft");
+        await button(editor, "Preview update").click();
+        state.officeFailure = 400;
+        await button(editor, "Publish office update").click();
+        await seen(editor, "Use plain text up to 1,200 characters.");
+        assert.equal(await note.inputValue(), "First draft");
+        const corrected = "Keep the weekend transfer free.";
+        await note.fill(corrected);
+        await button(editor, "Preview update").click();
+        state.officeFailure = 503;
+        await button(editor, "Publish office update").click();
+        const retry = button(editor, "Retry publication");
+        await retry.waitFor();
+        await seen(editor, corrected);
+        await fits(page, width);
+        assert.equal(state.writes.length, 2);
+        assert.equal(state.office.published, null);
+        state.officeFailure = null;
+        state.dropReceipt = true;
+        await retry.click();
+        await retry.waitFor();
+        assert.equal(state.office.published.revision, 1);
+        await seen(editor, corrected);
+        await retry.click();
+        await seen(editor, "Your office update is published.");
+        assert.equal(state.writes.length, 4);
+        assert.deepEqual(state.writes[1], state.writes[2]);
+        assert.deepEqual(state.writes[2], state.writes[3]);
+        assert.equal(state.office.published.revision, 1);
+        await seen(region(page, "Senate office statement"), corrected);
+        await page.reload();
+        await seen(region(page, "Senate office statement"), corrected);
+        assert.equal(state.writes.length, 4);
+    });
+
     test(width + "px • House staff privacy and personal district comparison", async t => {
         const { page, state } = await start(t, width);
         state.detail = { ...district, withheld: "pilot", totals: null, pre_vote: undefined };
@@ -273,6 +335,7 @@ for (const width of [1366, 390, 320]) {
         await seen(page, "77.8% aligned");
         await seen(page, "Your position matched the representative’s vote.");
         await seen(page, "Your saved position: Support.");
+        await capture(page, width, "house-personal");
         assert.equal(await region(page, "Office publishing").count(), 0);
         await fits(page, width);
         assert.equal(state.writes.length, 0);
@@ -325,6 +388,7 @@ for (const width of [1366, 390, 320]) {
         await button(second, "Discard changes and reload").click();
         await seen(second, "Skipped");
         await seen(second, "No");
+        await capture(second, width, "survey-receipt");
         assert.equal(state.revision, 2);
         assert.deepEqual(state.answers, { q: "No" });
         await fits(second, width);
