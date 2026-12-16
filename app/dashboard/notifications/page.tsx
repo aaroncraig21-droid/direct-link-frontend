@@ -1,22 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { apiDelete, apiGet, apiPost } from "@/lib/api";
+import { apiDelete, apiPost } from "@/lib/api";
+import { decodeVapidKey, deviceSubscribed, disableDevice, enableDevice } from "@/lib/push-subscription";
 
-const PUSH_ENDPOINT = "/notifications/push-subscription";
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
-function decodeVapidKey(value: string): Uint8Array {
-    const padding = "=".repeat((4 - value.length % 4) % 4);
-    const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
-    const raw = window.atob(base64);
-    return Uint8Array.from(raw, (character) => character.charCodeAt(0));
+function supportsPush() {
+    return typeof window !== "undefined" && window.isSecureContext
+        && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
-interface PushStatus {
-    subscribed: boolean;
-}
+// Browser capabilities are stable for the lifetime of the page.
+const subscribeSupport = () => () => {};
+const serverSupportsPush = () => false;
 
 export default function NotificationsPage() {
     const [subscribed, setSubscribed] = useState(false);
@@ -24,48 +22,63 @@ export default function NotificationsPage() {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [status, setStatus] = useState<string | null>(null);
-    const supported = typeof window !== "undefined"
-        && "serviceWorker" in navigator
-        && "PushManager" in window
-        && "Notification" in window;
+    const supported = useSyncExternalStore(subscribeSupport, supportsPush, serverSupportsPush);
 
     useEffect(() => {
         let active = true;
-        apiGet<PushStatus>(PUSH_ENDPOINT)
-            .then((result) => { if (active) setSubscribed(result.subscribed); })
+        const load = async () => {
+            if (!supported) return false;
+            const registration = await navigator.serviceWorker.getRegistration("/");
+            const existing = registration ? await registration.pushManager.getSubscription() : null;
+            return deviceSubscribed(existing, apiPost);
+        };
+        load()
+            .then((result) => { if (active) setSubscribed(result); })
             .catch((err: unknown) => {
                 if (active) setError(err instanceof Error ? err.message : "Unable to load notification settings.");
             })
             .finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
-    }, []);
+    }, [supported]);
 
     const changeSubscription = async () => {
         setError(null);
         setStatus(null);
         setSaving(true);
         try {
-            const registration = await navigator.serviceWorker.register("/sw.js");
-            const existing = await registration.pushManager.getSubscription();
-            if (subscribed) {
-                if (existing) {
-                    await apiDelete(PUSH_ENDPOINT, { endpoint: existing.endpoint });
-                    await existing.unsubscribe();
-                }
-                setSubscribed(false);
-                setStatus("Push alerts are turned off for this device.");
+            // Ask while the click still has user activation (especially Safari).
+            let key: Uint8Array | undefined;
+            if (!subscribed) {
+                if (!VAPID_PUBLIC_KEY) throw new Error("Push alerts are not configured for this deployment yet.");
+                key = decodeVapidKey(VAPID_PUBLIC_KEY);
+                const permission = Notification.permission === "granted"
+                    ? "granted"
+                    : await Notification.requestPermission();
+                if (permission !== "granted") throw new Error("Allow notifications in your browser to turn on push alerts.");
+            }
+            const registration = await navigator.serviceWorker.getRegistration("/");
+            const existing = registration ? await registration.pushManager.getSubscription() : null;
+            // Never act on an account-wide flag or a stale status from another tab.
+            const current = await deviceSubscribed(existing, apiPost);
+            setSubscribed(current);
+            if (subscribed !== current) {
+                setStatus("Push settings changed. Review the current setting and try again.");
                 return;
             }
-            if (!VAPID_PUBLIC_KEY) throw new Error("Push alerts are not configured for this deployment yet.");
-            const permission = Notification.permission === "granted"
-                ? "granted"
-                : await Notification.requestPermission();
-            if (permission !== "granted") throw new Error("Allow notifications in your browser to turn on push alerts.");
-            const subscription = existing ?? await registration.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: decodeVapidKey(VAPID_PUBLIC_KEY) as BufferSource,
-            });
-            await apiPost(PUSH_ENDPOINT, { subscription: subscription.toJSON() });
+            if (current) {
+                const removed = await disableDevice(existing, apiDelete);
+                setSubscribed(false);
+                if (!removed) {
+                    setError("Push alerts are off on the server. Browser cleanup failed; remove the subscription in browser settings.");
+                } else {
+                    setStatus("Push alerts are turned off for this device.");
+                }
+                return;
+            }
+            if (!key) throw new Error("Review the current push setting and try again.");
+            await navigator.serviceWorker.register("/sw.js");
+            const ready = await navigator.serviceWorker.ready;
+            await enableDevice(ready.pushManager, key, apiPost);
             setSubscribed(true);
             setStatus("Push alerts are enabled for this device.");
         } catch (err) {
@@ -78,14 +91,14 @@ export default function NotificationsPage() {
     return (
         <div className="mx-auto max-w-3xl space-y-6">
             <header>
-                <h1 className="text-3xl font-bold text-gray-950">Notification settings</h1>
-                <p className="mt-2 text-gray-600">
+                <h1>Notification settings</h1>
+                <p className="mt-2 dls-muted">
                     Choose whether this device can receive high priority federal civic alerts.
                 </p>
             </header>
-            <section className="rounded-xl border bg-white p-6 shadow-sm">
-                <h2 className="text-xl font-semibold text-gray-900">Browser push alerts</h2>
-                <p className="mt-2 text-gray-600">
+            <section className="dls-card">
+                <h2 className="leading-tight">Browser push alerts</h2>
+                <p className="mt-2 dls-muted">
                     Alerts are intended for time sensitive public actions. Your browser may ask you to allow notifications.
                     You can turn them off here or in your browser settings.
                 </p>
@@ -100,7 +113,7 @@ export default function NotificationsPage() {
                     type="button"
                     onClick={() => void changeSubscription()}
                     disabled={!supported || loading || saving}
-                    className="mt-5 rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="dls-button mt-5"
                 >
                     {loading ? "Loading…" : saving ? "Saving…" : subscribed ? "Turn off push alerts" : "Turn on push alerts"}
                 </button>

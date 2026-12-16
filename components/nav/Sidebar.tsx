@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 
-import { apiPost, clearAuthTokens } from "@/lib/api";
+import { Brand } from "@/components/nav/Brand";
+import { apiPost, backendPageUrl, clearAuthTokens } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -14,9 +16,15 @@ const links = [
     { href: "/dashboard/profile", label: "Profile" },
 ];
 
-export function Sidebar() {
+export function Sidebar({ role }: { role: string }) {
+    const representative = role === "representative";
+    const visibleLinks = representative
+        ? links.filter(({ href }) => href !== "/dashboard/notifications" && href !== "/dashboard/surveys")
+        : links;
     const pathname = usePathname();
     const router = useRouter();
+    const [open, setOpen] = useState(false);
+    const menuButton = useRef<HTMLButtonElement>(null);
 
     const handleSignOut = async () => {
         try {
@@ -25,39 +33,67 @@ export function Sidebar() {
             // The server session may already have expired.
         } finally {
             clearAuthTokens();
-            router.replace("/login");
+            router.replace(representative ? "/representative/login" : "/login");
         }
     };
 
     return (
-        <aside className="flex w-60 shrink-0 flex-col border-r bg-white">
-            <div className="p-6 text-xl font-semibold text-blue-700">Direct Link</div>
+        <aside
+            className="dls-sidebar border-b md:flex md:w-60 md:shrink-0 md:flex-col md:border-b-0 md:border-r"
+            onKeyDown={(event) => {
+                if (event.key === "Escape" && open) {
+                    setOpen(false);
+                    menuButton.current?.focus();
+                }
+            }}
+        >
+            <div className="flex items-center justify-between gap-3 px-4 py-2 md:px-5 md:py-4">
+                <Brand />
+                <button
+                    ref={menuButton}
+                    type="button"
+                    aria-controls="dashboard-menu"
+                    aria-expanded={open}
+                    onClick={() => setOpen(!open)}
+                    className="dls-button dls-button-outline md:hidden"
+                >
+                    Menu
+                </button>
+            </div>
 
-            <nav className="flex-1 space-y-1 px-3" aria-label="Dashboard">
-                {links.map((link) => (
-                    <Link
-                        key={link.href}
-                        href={link.href}
-                        aria-current={pathname === link.href ? "page" : undefined}
-                        className={cn(
-                            "block rounded-md px-3 py-2 text-sm font-medium hover:bg-gray-100",
-                            pathname === link.href
-                                ? "bg-gray-100 text-blue-800"
-                                : "text-gray-700"
-                        )}
-                    >
-                        {link.label}
-                    </Link>
-                ))}
-            </nav>
-
-            <button
-                type="button"
-                onClick={handleSignOut}
-                className="m-3 rounded-md px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100"
-            >
-                Sign out
-            </button>
+            <div id="dashboard-menu" className={cn("flex-1 flex-col px-3 pb-3 md:flex", open ? "flex" : "hidden")}>
+                <nav className="flex-1 space-y-1" aria-label="Dashboard">
+                    {visibleLinks.map(({ href, label }) => {
+                        const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
+                        return (
+                            <Link
+                                key={href}
+                                href={href}
+                                aria-current={pathname === href ? "page" : undefined}
+                                onClick={() => {
+                                    setOpen(false);
+                                    if (open) menuButton.current?.focus();
+                                }}
+                                className={cn(
+                                    "dls-sidebar-link flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium",
+                                    active && "dls-sidebar-active",
+                                )}
+                            >
+                                {label}
+                            </Link>
+                        );
+                    })}
+                    {representative && <a className="dls-sidebar-link flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium"
+                        href={backendPageUrl("/rep-login")}>Office portal</a>}
+                </nav>
+                <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="dls-sidebar-link mt-2 min-h-11 rounded-md px-3 text-left text-sm font-medium"
+                >
+                    Sign out
+                </button>
+            </div>
         </aside>
     );
 }

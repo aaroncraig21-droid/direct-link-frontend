@@ -4,12 +4,14 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 
 import { apiPost } from "@/lib/api";
+import { useHydrated } from "@/lib/use-hydrated";
 
 export default function ForgotPasswordPage() {
     const [email, setEmail] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [submitted, setSubmitted] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const hydrated = useHydrated();
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -30,13 +32,13 @@ export default function ForgotPasswordPage() {
 
     if (submitted) {
         return (
-            <section className="mx-auto my-12 max-w-md rounded-xl border bg-white p-8 shadow-sm">
-                <h1 className="mb-2 text-2xl font-semibold">Check your email</h1>
-                <p className="text-sm text-gray-600">
+            <section className="dls-card dls-priority dls-form-shell">
+                <h1 className="mb-2">Check your email</h1>
+                <p className="text-sm dls-muted">
                     If an account matches that email, password reset instructions will be sent.
                 </p>
                 <p className="mt-6 text-sm">
-                    <Link href="/login" className="font-medium text-blue-700 hover:underline">
+                    <Link href="/login" className="dls-link">
                         Return to sign in
                     </Link>
                 </p>
@@ -45,29 +47,29 @@ export default function ForgotPasswordPage() {
     }
 
     return (
-        <section className="mx-auto my-12 max-w-md rounded-xl border bg-white p-8 shadow-sm">
-            <h1 className="mb-2 text-2xl font-semibold">Reset your password</h1>
-            <p className="mb-6 text-sm text-gray-600">
+        <section className="dls-card dls-priority dls-form-shell">
+            <h1 className="mb-2">Reset your password</h1>
+            <p className="mb-6 text-sm dls-muted">
                 Enter the email address on your account. We’ll send a reset link if it matches.
             </p>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form method="post" onSubmit={handleSubmit} className="space-y-4">
                 <div>
                     <label className="block text-sm font-medium" htmlFor="email">Email</label>
-                    <input
+                    <input disabled={!hydrated}
                         id="email"
                         name="email"
                         type="email"
                         autoComplete="email"
                         value={email}
                         onChange={(event) => setEmail(event.target.value)}
-                        className="mt-1 block w-full rounded-md border px-3 py-2"
+                        className="dls-field mt-1 block w-full rounded-md px-3 py-2"
                         required
                     />
                 </div>
                 <button
                     type="submit"
-                    disabled={submitting}
-                    className="w-full rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={!hydrated || submitting}
+                    className="dls-button w-full"
                 >
                     {submitting ? "Sending…" : "Send reset link"}
                 </button>
@@ -77,8 +79,8 @@ export default function ForgotPasswordPage() {
                     {error}
                 </p>
             )}
-            <p className="mt-6 text-sm text-gray-600">
-                <Link href="/login" className="font-medium text-blue-700 hover:underline">
+            <p className="mt-6 text-sm dls-muted">
+                <Link href="/login" className="dls-link">
                     Return to sign in
                 </Link>
             </p>

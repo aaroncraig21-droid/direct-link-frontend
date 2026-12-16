@@ -1,3 +1,3 @@
 export default function AboutPage() {
-    return <h1 className="text-2xl font-semibold">About</h1>;
+    return <section className="dls-frame py-8"><h1>About</h1></section>;
 }

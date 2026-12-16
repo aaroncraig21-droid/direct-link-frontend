@@ -1,3 +1,3 @@
 export default function ContactPage() {
-    return <h1 className="text-2xl font-semibold">Contact</h1>;
+    return <section className="dls-frame py-8"><h1>Contact</h1></section>;
 }
