@@ -59,7 +59,7 @@ export default function BillsPage() {
                                     </Link>
                                     <button type="button" onClick={() => setExpanded(isExpanded ? null : id)}
                                         aria-expanded={isExpanded} className="dls-link min-h-11 text-left text-sm">
-                                        {isExpanded ? "Hide positions" : role === "representative" ? "View district feedback" : "View positions and respond"}
+                                        {isExpanded ? "Hide feedback" : role === "representative" ? "View constituent feedback" : "View positions and respond"}
                                     </button>
                                 </div>
                                 <BillPositions externalId={id} canRespond={role === "constituent"} active={isExpanded} representative={role === "representative"} />

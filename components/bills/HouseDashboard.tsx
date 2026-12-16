@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { SenateOverview, type SenateFeed } from "./SenateDashboard";
 import { apiGet } from "@/lib/api";
 import { billPath, formatBillDate } from "@/lib/bills";
 
@@ -30,12 +31,12 @@ interface RollAlert {
 
 function useFeed<T>(path: string) {
     const [data, setData] = useState<T | null>(null);
-    const [failed, setFailed] = useState(false);
+    const [failed, setFailed] = useState("");
     useEffect(() => {
         let active = true;
         apiGet<T>(path)
             .then((payload) => { if (active) setData(payload); })
-            .catch(() => { if (active) setFailed(true); });
+            .catch((error: unknown) => { if (active) setFailed(error instanceof Error ? error.message : "Unable to load feedback."); });
         return () => { active = false; };
     }, [path]);
     return { data, failed };
@@ -128,14 +129,19 @@ interface DistrictBill {
     totals: { total_responses: number; support: number; oppose: number; neutral: number };
 }
 
-export function DistrictFeedback() {
-    const { data, failed } = useFeed<{ district: string | null; items: DistrictBill[] }>("/representative/feedback");
-    return (
+export function RepresentativeFeedback() {
+    const { data, failed } = useFeed<SenateFeed | { district: string | null; items: DistrictBill[] }>("/representative/feedback");
+    if (failed || !data) return (
+        <section className="dls-card lg:col-span-2">
+            <h2>Constituent feedback</h2>
+            <p role="status" className="mt-2 text-sm">{failed || "Loading feedback…"}</p>
+        </section>
+    );
+    if ("chamber" in data) return <SenateOverview data={data} />;
+    return <>
         <section className="dls-card dls-priority" aria-labelledby="district-feedback">
             <h2 id="district-feedback">District feedback</h2>
-            {failed ? <p role="status" className="mt-2 text-sm">Unable to load district feedback.</p>
-                : !data ? <p role="status" className="mt-2 text-sm">Loading district feedback…</p>
-                : !data.district ? <p className="dls-muted mt-2 text-sm">District feedback is available for accounts with a U.S. House district on file.</p>
+            {!data.district ? <p className="dls-muted mt-2 text-sm">District feedback is available for accounts with a U.S. House district on file.</p>
                 : (
                     <>
                         <p className="dls-muted mt-2 text-sm">{data.district} · Bills with the most participating constituents</p>
@@ -153,5 +159,6 @@ export function DistrictFeedback() {
                     </>
                 )}
         </section>
-    );
+        <HouseFloorSchedule />
+    </>;
 }
