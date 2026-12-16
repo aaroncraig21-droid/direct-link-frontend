@@ -30,9 +30,11 @@ jobs:
           NEXT_PUBLIC_API_URL: http://127.0.0.1:3747/api/v1
       - name: Check the dashboard in Chrome with synthetic API responses
         env:
+          DLS_PHONE_FILE: ${{ runner.temp }}/DLS-Phone-Rehearsal.html
           DLS_SCREENSHOTS: ${{ runner.temp }}/dls-screens
         run: |
           npm install --prefix "$RUNNER_TEMP/dls-browser" --no-fund --no-audit --ignore-scripts --no-save playwright-core@1.56.1
+          node tests/phone/build.mjs "$DLS_PHONE_FILE"
           NODE_PATH="$RUNNER_TEMP/dls-browser/node_modules" node --test tests/browser/*.test.mjs
       - name: Keep synthetic screenshots for review
         uses: actions/upload-artifact@v4

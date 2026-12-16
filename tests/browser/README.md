@@ -17,3 +17,11 @@ NODE_PATH="$qa_dir/node_modules" DLS_SCREENSHOTS="$qa_dir/screens" node --test t
 ~~~
 
 The HTTP fixture exercises interface behavior. Run the paired backend suite separately to verify authorization, storage, revision conflicts and aggregate counts against SQLite. The browser suite never needs test credentials, a deployment or a running production API.
+
+## Standalone phone rehearsal
+
+From the frontend root, run `node tests/phone/build.mjs /absolute/output/DLS-Phone-Rehearsal.html` after installing the locked dependencies. Use a writable output directory and open the resulting HTML in a JavaScript-capable browser. No server, account or installation on the phone is required. The production bill panel, office editor and survey page use a test-only in-memory API in this build. The content policy disables network connections and the test fails on an external request.
+
+The selector covers closed-pilot privacy, statewide and small-district results, a constituent comparison, a survey retry and an interrupted office confirmation. Only use fictional entries. Reopen exercise resets the unsaved form. Reloading the whole file resets the session. The pass and issue buttons let a person record observations while the file is open. Automated test selections are synthetic and do not count as volunteer results.
+
+The browser command above also compiles and exercises this file at 320, 360, 384 and 412 CSS pixels. It checks touch targets, rotation, a reduced-height viewport, retries, private data remaining in memory and a fresh start. The builds use the webpack and minifier versions packaged with the locked Next version. The Next dashboard suite uses the locked axe-core package to check the five captured states at each original width. Screenshots and automatic rule checks alone cannot establish accessibility or verify a physical keyboard.

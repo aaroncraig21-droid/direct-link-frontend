@@ -148,6 +148,18 @@ async function fits(page, width) {
 
 // Only the isolated context and its synthetic responses can reach these screenshots.
 async function capture(page, width, name) {
+    // Test the actual built page. Return rule IDs and selectors only, never field values.
+    if (!await page.evaluate(() => Boolean(window.axe))) {
+        await page.addScriptTag({ path: load.resolve("axe-core/axe.min.js") });
+    }
+    const failures = await page.evaluate(async () => {
+        const results = await window.axe.run(document, {
+            runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+            resultTypes: ["violations"],
+        });
+        return results.violations.map(({ id, nodes }) => [id, nodes.slice(0, 3).map(n => n.target)]);
+    });
+    assert.deepEqual(failures, [], name + " at " + width + "px " + JSON.stringify(failures));
     const folder = process.env.DLS_SCREENSHOTS;
     if (!folder) return;
     await page.screenshot({ fullPage: true, animations: "disabled", path: join(folder, name + "-" + width + ".png") });
