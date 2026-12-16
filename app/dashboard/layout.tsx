@@ -3,18 +3,18 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { DashboardRole } from "@/lib/dashboard-role";
 import { Sidebar } from "@/components/nav/Sidebar";
 import { apiGet, clearAuthTokens } from "@/lib/api";
-import "@/app/globals.css";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const router = useRouter();
-    const [authenticated, setAuthenticated] = useState(false);
+    const [role, setRole] = useState<string | null>(null);
 
     useEffect(() => {
         let active = true;
-        apiGet("/me")
-            .then(() => { if (active) setAuthenticated(true); })
+        apiGet<{ role: string }>("/me")
+            .then((user) => { if (active) setRole(user.role); })
             .catch(() => {
                 clearAuthTokens();
                 if (active) router.replace("/login");
@@ -22,14 +22,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         return () => { active = false; };
     }, [router]);
 
-    if (!authenticated) {
+    if (!role) {
         return <div className="flex min-h-[50vh] items-center justify-center text-sm text-gray-600" role="status">Checking your session…</div>;
     }
 
     return (
-        <div className="flex min-h-screen bg-gray-50">
-            <Sidebar />
-            <div className="min-w-0 flex-1 p-6">{children}</div>
+        <div className="dls-dashboard min-h-[80vh] md:flex">
+            <Sidebar role={role} />
+            <div className="min-w-0 flex-1 p-4 sm:p-6 md:p-8"><DashboardRole.Provider value={role}>{children}</DashboardRole.Provider></div>
         </div>
     );
 }

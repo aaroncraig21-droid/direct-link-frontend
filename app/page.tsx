@@ -1,32 +1,58 @@
 import Link from "next/link";
 
+import { backendPageUrl } from "@/lib/api";
+
 export default function Home() {
     return (
-        <main className="mx-auto flex min-h-[70vh] max-w-5xl flex-col items-center justify-center px-6 py-16 text-center">
-            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.18em] text-blue-700">
-                Civic participation, made clearer
-            </p>
-            <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-gray-950 sm:text-6xl">
-                Know what your representatives are doing.
-            </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-gray-600">
-                Follow legislation, share your position, and see how your representatives respond.
-            </p>
+        <>
+            <section className="dls-hero">
+                <div className="dls-frame dls-hero-grid">
+                    <div>
+                        <h1>Know who represents <em>you.</em></h1>
+                        <p className="dls-hero-copy">
+                            See what’s coming up for a vote, tell your representatives where you stand,
+                            and compare their votes with your views.
+                        </p>
+                    </div>
+                    <section className="dls-card dls-lookup-card" aria-labelledby="lookup-title">
+                        <p className="dls-eyebrow">No account needed</p>
+                        <h2 id="lookup-title">Find Your Officials</h2>
+                        <p>Use your street address to find the officials who represent you.</p>
+                        <a className="dls-button mt-5" href={backendPageUrl("/find-your-officials")}>
+                            Find Your Officials <span aria-hidden="true">→</span>
+                        </a>
+                    </section>
+                </div>
+            </section>
 
-            <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-                <Link
-                    href="/signup"
-                    className="rounded-md bg-blue-700 px-6 py-3 font-medium text-white hover:bg-blue-800"
-                >
-                    Create an account
-                </Link>
-                <Link
-                    href="/login"
-                    className="rounded-md border border-gray-300 bg-white px-6 py-3 font-medium text-gray-800 hover:bg-gray-50"
-                >
-                    Sign in
-                </Link>
-            </div>
-        </main>
+            <section className="dls-frame py-7 sm:py-9" aria-labelledby="paths-title">
+                <h2 id="paths-title" className="mb-3">Choose your path</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <article className="dls-card">
+                        <h3>For constituents</h3>
+                        <p className="dls-muted mt-1 text-sm">
+                            Follow bills, share your position, and see how your representatives vote.
+                        </p>
+                        <Link href="/signup" className="dls-link mt-2 inline-flex min-h-11 items-center">
+                            Create an account <span aria-hidden="true">&nbsp;→</span>
+                        </Link>
+                    </article>
+                    <article className="dls-card">
+                        <h3>For representatives</h3>
+                        <p className="dls-muted mt-1 text-sm">
+                            Review constituent feedback and explain where you stand on a bill.
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-x-5">
+                            <Link href="/representative/login" className="dls-link inline-flex min-h-11 items-center">
+                                Representative sign-in
+                            </Link>
+                            <a href={backendPageUrl("/rep-signup")} className="dls-link inline-flex min-h-11 items-center">
+                                Request access
+                            </a>
+                        </div>
+                    </article>
+                </div>
+            </section>
+        </>
     );
 }

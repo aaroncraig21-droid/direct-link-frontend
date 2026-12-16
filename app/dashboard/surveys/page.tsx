@@ -94,24 +94,24 @@ export default function SurveysPage() {
         } finally { setSubmitting(false); }
     };
 
-    if (loading) return <p className="p-2 text-sm text-gray-600" role="status">Loading active survey…</p>;
+    if (loading) return <p className="p-2 text-sm dls-muted" role="status">Loading active survey…</p>;
     if (error) return <p className="rounded-md bg-red-50 p-4 text-sm text-red-800" role="alert">{error}</p>;
     if (!survey || !survey.questions.length) {
         return (
             <div className="mx-auto max-w-3xl space-y-6">
-                <header><p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Your voice</p><h1 className="mt-2 text-3xl font-bold text-gray-950">Surveys</h1></header>
-                <section className="rounded-xl border bg-white p-6 text-sm text-gray-600 shadow-sm">There is no active survey question right now. Check back when a new survey opens.</section>
+                <header><p className="dls-eyebrow">Your voice</p><h1 className="mt-2">Surveys</h1></header>
+                <section className="dls-card text-sm dls-muted">There is no active survey question right now. Check back when a new survey opens.</section>
             </div>
         );
     }
-    if (role !== "constituent") return <section className="rounded-xl border bg-white p-6 text-sm text-gray-700 shadow-sm">Survey responses are available to constituent accounts.</section>;
+    if (role !== "constituent") return <section className="dls-card text-sm">Survey responses are available to constituent accounts.</section>;
 
     return (
         <div className="mx-auto max-w-3xl space-y-6">
-            <header><p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Your voice</p><h1 className="mt-2 text-3xl font-bold text-gray-950">Surveys</h1><p className="mt-2 text-gray-600">Share your perspective on current issues and legislation.</p></header>
-            <section className="rounded-xl border bg-white p-6 shadow-sm sm:p-8">
-                <h2 className="text-xl font-semibold text-gray-950">{survey.survey.title}</h2>
-                {survey.survey.description && <p className="mt-2 text-sm leading-6 text-gray-600">{survey.survey.description}</p>}
+            <header><p className="dls-eyebrow">Your voice</p><h1 className="mt-2">Surveys</h1><p className="mt-2 dls-muted">Share your perspective on current issues and legislation.</p></header>
+            <section className="dls-card">
+                <h2 className="leading-tight">{survey.survey.title}</h2>
+                {survey.survey.description && <p className="mt-2 text-sm leading-6 dls-muted">{survey.survey.description}</p>}
                 {submitted ? (
                     <div className="mt-6 rounded-lg bg-green-50 p-4 text-sm text-green-900" role="status">Thanks. Your response has been recorded.</div>
                 ) : (
@@ -147,7 +147,7 @@ export default function SurveysPage() {
                                                 rows={3}
                                                 maxLength={MAX_RESPONSE_LENGTH}
                                                 required={!optional}
-                                                className="block w-full rounded-md border px-3 py-2 text-sm"
+                                                className="dls-field block w-full rounded-md px-3 py-2 text-sm"
                                                 aria-label={optional ? "Optional comment" : "Your response"}
                                             />
                                             <p className="mt-1 text-xs text-gray-500">
@@ -161,7 +161,7 @@ export default function SurveysPage() {
                             );
                         })}
                         <button type="submit" disabled={submitting || !canSubmit}
-                            className="rounded-md bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+                            className="dls-button">
                             {submitting ? "Submitting…" : "Submit response"}
                         </button>
                     </form>

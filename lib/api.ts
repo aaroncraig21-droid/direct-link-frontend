@@ -14,6 +14,10 @@ function getBaseUrl() {
     return normalizeBaseUrl(baseUrl);
 }
 
+export function backendPageUrl(path: "/find-your-officials" | "/rep-login" | "/rep-signup" | "/rep-forgot-password") {
+    return new URL(path, getBaseUrl()).toString();
+}
+
 function resolveApiUrl(endpoint: string) {
     if (/^https?:\/\//.test(endpoint)) return endpoint;
     const baseUrl = getBaseUrl();

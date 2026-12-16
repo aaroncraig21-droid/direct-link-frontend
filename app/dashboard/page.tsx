@@ -1,62 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
+import { DistrictFeedback, HouseFloorSchedule, HouseRollAlerts } from "@/components/bills/HouseDashboard";
+import { DashboardRole } from "@/lib/dashboard-role";
 import { apiGet } from "@/lib/api";
-
-interface Account {
-    email: string;
-    role: string;
-    zip_code?: string | null;
-}
-
-function formatRole(role: string) {
-    if (role === "citizen") return "constituent";
-    if (role === "rep") return "representative";
-    return role;
-}
+import { type Bill, type BillFeedResponse, billPath } from "@/lib/bills";
 
 export default function DashboardOverview() {
-    const [user, setUser] = useState<Account | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const role = useContext(DashboardRole);
+    const [bills, setBills] = useState<Bill[] | null>(null);
+    const [loadError, setLoadError] = useState(false);
 
     useEffect(() => {
         let active = true;
-        apiGet<Account>("/me")
-            .then((data) => { if (active) setUser(data); })
-            .catch((err: unknown) => {
-                if (active) setError(err instanceof Error ? err.message : "Unable to load your dashboard.");
-            });
+        apiGet<BillFeedResponse>("/bills?limit=3")
+            .then((feed) => { if (active) setBills(feed.items); })
+            .catch(() => { if (active) setLoadError(true); });
         return () => { active = false; };
     }, []);
 
-    if (error) {
-        return (
-            <section className="rounded-xl border border-red-200 bg-white p-6" role="alert">
-                <h1 className="text-xl font-semibold text-red-900">Dashboard unavailable</h1>
-                <p className="mt-2 text-sm text-red-800">{error}</p>
-            </section>
-        );
-    }
-    if (!user) return <p className="p-2 text-sm text-gray-600" role="status">Loading your dashboard…</p>;
-
     return (
-        <div className="mx-auto max-w-5xl space-y-6">
-            <header>
-                <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Direct Link</p>
-                <h1 className="mt-2 text-3xl font-bold text-gray-950">Welcome back</h1>
-                <p className="mt-2 text-gray-600">Signed in as {user.email}</p>
-            </header>
-            <section className="rounded-xl border bg-white p-6 shadow-sm">
-                <h2 className="font-semibold text-gray-900">Your account</h2>
-                <p className="mt-2 text-sm text-gray-600">
-                    {user.zip_code ? `ZIP code ${user.zip_code} · ${formatRole(user.role)}` : `No ZIP code on file · ${formatRole(user.role)}`}
-                </p>
-                <Link href="/dashboard/profile" className="mt-4 inline-block text-sm font-medium text-blue-700 hover:underline">
-                    Manage your profile
-                </Link>
-            </section>
+        <div className="mx-auto max-w-5xl space-y-5">
+            <h1>{role === "representative" ? "Representative dashboard" : "Your dashboard"}</h1>
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+                {role === "representative" && <DistrictFeedback />}
+                <HouseFloorSchedule />
+                {role === "constituent" && <HouseRollAlerts />}
+                <section className="dls-card" aria-labelledby="recent-bills">
+                    <h2 id="recent-bills">Recent bills</h2>
+                    {loadError ? <p className="dls-muted mt-2 text-sm" role="status">Unable to load recent bills.</p>
+                        : !bills ? <p className="dls-muted mt-2 text-sm" role="status">Loading recent bills…</p>
+                        : bills.length === 0 ? <p className="dls-muted mt-2 text-sm">No bills are available right now.</p>
+                        : (
+                            <ul className="mt-2 divide-y">
+                                {bills.map((bill) => (
+                                    <li key={bill.external_id} className="py-2 text-sm">
+                                        <Link className="dls-link" href={"/dashboard" + billPath(bill.external_id)}>{bill.title}</Link>
+                                        <p className="dls-muted">{bill.external_id} · {bill.status || "Status unavailable"}</p>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    <Link href="/dashboard/bills" className="dls-link mt-1 inline-flex min-h-11 items-center text-sm">Open bills feed</Link>
+                </section>
+                {role === "constituent" && <section className="dls-card" aria-labelledby="participate">
+                    <h2 id="participate">Share your perspective</h2>
+                    <p className="dls-muted mt-2 text-sm">Check for open surveys on current issues and legislation.</p>
+                    <Link href="/dashboard/surveys" className="dls-link mt-1 inline-flex min-h-11 items-center text-sm">Open surveys</Link>
+                </section>}
+            </div>
         </div>
     );
 }
