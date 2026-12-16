@@ -66,6 +66,20 @@ test("office home links to the bill and excludes any sub-minimum item", () => {
     assert.doesNotMatch(html, /Small group|119-HR-78/);
 });
 
+test("an older or lower office minimum cannot release a four-person snapshot", () => {
+    for (const value of [undefined, 1, 5, 8]) {
+        const minimum = value === 8 ? 8 : 5;
+        const small = { totals: totals(minimum - 1, 0, 0), districts: null };
+        const html = panel({ ...data, minimum: value, passage: { ...data.passage, ...small } });
+        assert.match(html, new RegExp("at least " + minimum + " participants"));
+        assert.doesNotMatch(html, /53.8%|46.2%|<dd/);
+        const overview = render(SenateOverview, { data: { ...office, minimum: value, items: [
+            { external_id: "119-HR-78", title: "Small group", totals: small.totals },
+        ] } });
+        assert.doesNotMatch(overview, /Small group|119-HR-78/);
+    }
+});
+
 test("each Senate vote has its own score, exact counts and historical statement", () => {
     const html = panel(data);
     for (const text of ["TN-06", "TN-07", "53.8%", "46.2%", "7 of 13", "6 of 13", "roll call #18",

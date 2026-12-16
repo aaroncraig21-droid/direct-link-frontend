@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { OfficeEditorPanel, OfficeStatement, type OfficePublication } from "./OfficeUpdate";
 import { SenateBillPanel, type SenateDetail } from "./SenateDashboard";
 import { apiGet, apiPost } from "@/lib/api";
-import { billPath, formatBillDate, positionLabels as labels, type Position } from "@/lib/bills";
+import { billPath, formatBillDate, officeMinimum, positionLabels as labels, type Position } from "@/lib/bills";
 
 interface Sentiment {
     total_responses: number;
@@ -18,6 +18,7 @@ interface Sentiment {
 interface DistrictComparison {
     district: string | null;
     withheld?: "pilot";
+    minimum?: number;
     archived?: boolean;
     upcoming?: boolean;
     district_confirmation_required?: boolean;
@@ -52,7 +53,7 @@ interface DistrictComparison {
             }>;
         };
     };
-    pre_vote?: Sentiment & {
+    pre_vote?: null | Sentiment & {
         personal_choice?: Position | null;
         personal_match?: boolean | null;
         district_result: "aligned" | "differed" | "tie" | "no_decided" | "no_binary_vote";
@@ -103,9 +104,13 @@ export function BillPositions({
     const [published, setPublished] = useState<OfficePublication | null>(null);
     const [summaryVersion, setSummaryVersion] = useState(0);
     const comparison = summary && "totals" in summary ? summary : null;
-    const sentiment = summary && "chamber" in summary ? null : summary && "totals" in summary ? summary.totals : summary;
+    const minimum = officeMinimum(comparison?.minimum);
+    const current = summary && "chamber" in summary ? null : summary && "totals" in summary ? summary.totals : summary;
+    const sentiment = !representative || (comparison?.district && current && current.total_responses >= minimum)
+        ? current : null;
     const officialVote = comparison?.official_vote;
-    const historical = comparison?.pre_vote;
+    const historical = comparison?.pre_vote && (!representative || comparison.pre_vote.total_responses >= minimum)
+        ? comparison.pre_vote : null;
     const historicalRegion = useRef<HTMLElement>(null);
     const hasHistory = Boolean(historical);
     useEffect(() => {
@@ -217,6 +222,8 @@ export function BillPositions({
                                 <div className="flex justify-between gap-2"><dt>Undecided</dt><dd>{sentiment.neutral}</dd></div>
                             </dl>
                         </>
+                    ) : representative && comparison?.district ? (
+                        <p className="dls-muted mt-2 text-sm">{comparison.district} · Current results require at least {minimum} district participants.</p>
                     ) : comparison && representative ? (
                         <p className="mt-2 text-sm">A U.S. House district is required on the representative account to display feedback.</p>
                     ) : comparison ? (
@@ -265,6 +272,8 @@ export function BillPositions({
                             )}
                             <p className="dls-muted">Counts use the last timestamped position before the Clerk’s recorded minute.</p>
                         </>
+                    ) : representative && officialVote.cutoff_at ? (
+                        <p className="dls-muted">Alignment requires at least {minimum} district participants before the vote.</p>
                     ) : <p className="dls-muted">Pre-vote alignment is unavailable without a verified roll-call time.</p>}
                 </section>
             )}

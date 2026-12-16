@@ -16,7 +16,7 @@ const questions = [
 ];
 const office = { member_id: "S901", member_name: "One Sample", state: "TN", can_publish: true };
 const bill = "119-HR-77";
-const senatePath = "/representative/feedback/" + bill;
+const feedbackPath = "/representative/feedback/" + bill;
 const editorPath = "/representative/bills/" + bill + "/office-update";
 const housePath = "/bills/" + bill;
 const empty = { totals: null, districts: null };
@@ -31,7 +31,25 @@ export function reset() {
 }
 reset();
 
-export function setScene(scene) { state.scene = scene; }
+export function setScene(scene, sample) {
+    state.scene = scene;
+    state.sample = sample;
+}
+
+function houseOffice() {
+    const late = state.sample === "late";
+    const n = late ? 5 : Number(state.sample);
+    const totals = n >= 5 ? { total_responses: n, support: n - 2, oppose: 1, neutral: 1 } : null;
+    const before = late || !totals ? null : {
+        ...totals, decided: n - 1, matched: totals.support,
+        alignment_percent: (100 * totals.support) / (n - 1), district_result: "aligned",
+    };
+    return {
+        district: districtSample.district, minimum: 5, totals, pre_vote: before,
+        official_vote: { ...districtSample.official_vote, source: "#sample-roll" },
+        office_update: districtSample.office_update, stated_intent: districtSample.stated_intent,
+    };
+}
 
 function senate() {
     const { scene, published } = state;
@@ -53,7 +71,7 @@ export async function apiGet(path) {
     if (path === "/surveys/practice") {
         return { survey, questions, my_answers: { ...state.answers }, answer_revision: String(state.revision) };
     }
-    if (path === senatePath) return senate();
+    if (path === feedbackPath) return state.scene === "house-office" ? houseOffice() : senate();
     if (path === editorPath) return { ...office, published: state.published };
     if (path === housePath + "/my-position") return { choice: state.position };
     if (path === housePath + "/district-comparison") {

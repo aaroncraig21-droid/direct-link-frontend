@@ -81,6 +81,7 @@ async function start(t, width, role = "representative") {
             switch (path) {
             case "/me": return reply({ role: state.role });
             case "/auth/csrf": return reply({ csrf_token: "synthetic" });
+            case "/house/floor-schedule": return reply({ weeks: [] });
             case "/bills": return reply({ items: [bill] });
             case "/bills/119-HR-77": return reply(bill);
             case "/bills/119-HR-77/my-position": return reply({ choice: "YAY" });
@@ -328,6 +329,71 @@ for (const width of [1366, 390, 320]) {
         await page.reload();
         await seen(region(page, "Senate office statement"), corrected);
         assert.equal(state.writes.length, 4);
+    });
+
+    test(width + "px • House rankings and bill detail respect each participation cutoff", async t => {
+        const { page, state } = await start(t, width);
+        state.office = { can_publish: false, reason: "This vote is recorded." };
+        const home = region(page, "District feedback");
+        const responses = region(page, "District responses");
+        const past = region(page, "Before the House vote");
+        const counts = n => ({ total_responses: n, support: n - 1, oppose: 0, neutral: 1 });
+        const snapshot = n => ({
+            ...counts(n), district_result: "aligned", alignment_percent: 100, decided: n - 1, matched: n - 1,
+        });
+        const suppressed = { ...bill, totals: counts(4) };
+        const base = { district: district.district, minimum: 5 };
+        const visit = async (totals, before) => {
+            state.detail = { ...district, ...base, totals, pre_vote: before };
+            await page.goto(origin + detailPath);
+            await seen(page, "Fixture Member · Yea");
+            await seen(page, district.office_update.statement);
+            await fits(page, width);
+        };
+
+        // An older server could omit the minimum and include a small group.
+        state.overview = { district: base.district, items: [suppressed] };
+        await page.goto(origin + "/dashboard");
+        await seen(home, "No bills meet the minimum yet.");
+        assert.equal(await home.getByRole("link").count(), 0);
+        assert.doesNotMatch(await home.innerText(), /4 participants|Support|Oppose|Undecided/);
+        await fits(page, width);
+        await capture(page, width, "house-no-ranking");
+
+        for (const n of [null, 4]) {
+            await visit(n && counts(n), n && snapshot(n));
+            await seen(responses, "TN-06 · Current results require at least 5 district participants.");
+            await seen(past, "Alignment requires at least 5 district participants before the vote.");
+            assert.equal(await responses.locator("dd").count(), 0);
+            assert.doesNotMatch(await past.innerText(), /%|Support|Oppose|Undecided|majority/);
+        }
+        await capture(page, width, "house-below-minimum");
+
+        for (const n of [5, 6]) {
+            state.overview = { ...base, items: [
+                { ...bill, totals: counts(n) }, { ...suppressed, external_id: "119-S-5", title: "Hidden ranking" },
+            ] };
+            await page.goto(origin + "/dashboard");
+            await seen(home, n + " participants");
+            assert.deepEqual(await home.getByRole("link").allTextContents(), [bill.title]);
+            await fits(page, width);
+            await visit(counts(n), snapshot(n));
+            assert.deepEqual(await responses.locator("dd").allTextContents(), [String(n), String(n - 1), "0", "1"]);
+            await seen(past, "TN-06 · " + n + " participants");
+            await seen(past, "100% aligned");
+        }
+        await visit(counts(5), snapshot(4));
+        assert.equal(await responses.locator("dd").first().innerText(), "5");
+        assert.doesNotMatch(await past.innerText(), /%|Support|Oppose|Undecided|majority/);
+        await visit(counts(4), snapshot(5));
+        assert.equal(await responses.locator("dd").count(), 0);
+        await seen(past, "100% aligned");
+
+        state.overview = { ...base, withheld: "pilot", items: [{ ...bill, totals: counts(6) }] };
+        await page.goto(origin + "/dashboard");
+        await seen(home, "Response totals and rankings are private during the closed pilot.");
+        assert.equal(await home.getByRole("link").count(), 0);
+        assert.equal(state.writes.length, 0);
     });
 
     test(width + "px • House staff privacy and personal district comparison", async t => {

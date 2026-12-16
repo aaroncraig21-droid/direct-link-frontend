@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { OfficeEditorPanel, OfficeStatement, type OfficePublication } from "./OfficeUpdate";
-import { billPath } from "@/lib/bills";
+import { billPath, officeMinimum } from "@/lib/bills";
 
 interface Totals {
     support: number;
@@ -101,13 +101,14 @@ export function SenateOverview({ data }: { data: SenateFeed }) {
             <p className="dls-muted mt-2 text-sm">Response totals and rankings are private during the closed pilot. Open a bill to see its recorded votes.</p>
         </section>
     );
-    const bills = data.items.filter(item => item.totals.total_responses >= data.minimum);
+    const minimum = officeMinimum(data.minimum);
+    const bills = data.items.filter(item => item.totals.total_responses >= minimum);
     return (
         <section className="dls-card dls-priority min-w-0 lg:col-span-2" aria-labelledby="senate-feedback">
             <p className="dls-eyebrow">U.S. Senate · {data.state} · Office of {data.member_name}</p>
             <h2 id="senate-feedback" className="mt-1">Statewide feedback</h2>
             <p className="dls-muted mt-1 text-sm">
-                Up to five bills with the most current D.L.S. responses. Each bill needs at least {data.minimum} participants to appear.
+                Up to five bills with the most current D.L.S. responses. Each bill needs at least {minimum} participants to appear.
             </p>
             {bills.length === 0 ? <p className="mt-4">No bills meet the minimum yet.</p> : (
                 <ol className="mt-3 divide-y">
@@ -199,7 +200,8 @@ export function SenateBillPanel({ data, externalId, editOffice, published, onPub
     onPublish: (update: OfficePublication) => void;
     onReload: () => void;
 }) {
-    const { passage, minimum, member_id } = data;
+    const { passage, member_id } = data;
+    const minimum = officeMinimum(data.minimum);
     const [atVote, setAtVote] = useState(Boolean(passage));
     if (!data.active) return <p>Senate office feedback is limited to bills in the current Congress.</p>;
     const updates = published && published.member_id === member_id

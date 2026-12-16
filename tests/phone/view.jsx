@@ -12,10 +12,12 @@ const scenes = [
     ["house", "My House vote", "Change Support to Oppose and save. Your pre-vote comparison should still show the original match."],
     ["survey", "Weekly survey", "Choose an answer and type a fictional comment. The first save will pause. Submit again, edit, then reopen the exercise."],
     ["office", "Office update", "Write a sample statement. Preview and publish it, then retry after the simulated interruption. Check for one revision."],
+    ["house-office", "House privacy check", "Try each sample below. Four participants keep results private. Five unlock the tally. A late fifth response must leave the pre-vote score hidden. The recorded vote stays visible."],
 ];
 
 function Practice() {
     const [step, setStep] = useState(0);
+    const [sample, setSample] = useState("4");
     const [revision, setRevision] = useState(0);
     const [checks, setChecks] = useState({});
     const [scene, name, note] = scenes[step];
@@ -42,7 +44,8 @@ function Practice() {
     }, []);
 
     function choose(index) {
-        setScene(scenes[index][0]);
+        setScene(scenes[index][0], "4");
+        setSample("4");
         setStep(index);
         setRevision(n => n + 1);
         setConfirm(false);
@@ -68,6 +71,19 @@ function Practice() {
                     {scenes.map(([id, title], i) => <option key={id} value={i}>{title}{checks[id] ? " · " + checks[id] : ""}</option>)}
                 </select>
                 <p id="task" ref={heading} tabIndex={-1}>{note}</p>
+                {scene === "house-office" && <>
+                    <label htmlFor="sample" className="ph-line">Sample outside the closed pilot</label>
+                    <select id="sample" value={sample} onChange={e => {
+                        setScene(scene, e.target.value);
+                        setSample(e.target.value);
+                        setRevision(n => n + 1);
+                    }}>
+                        <option value="4">4 before the vote</option>
+                        <option value="5">5 before the vote</option>
+                        <option value="6">6 before the vote</option>
+                        <option value="late">4 before, 1 after</option>
+                    </select>
+                </>}
                 <div className="ph-line"><strong>Fictional data only</strong>
                     <button className="dls-link" type="button" onClick={() => choose(step)}>Reopen exercise</button>
                 </div>
@@ -111,7 +127,7 @@ function Practice() {
         </main>
         <dialog className="ph-roll" ref={roll} aria-labelledby="roll-title">
             <h2 id="roll-title">Fictional roll call</h2>
-            <p>{scene === "house" ? "House · Fixture Member voted Yea." : "Senate · One Sample voted Yea. Two Sample voted Nay."}</p>
+            <p>{scene.startsWith("house") ? "House · Fixture Member voted Yea." : "Senate · One Sample voted Yea. Two Sample voted Nay."}</p>
             <p>The practice file stays offline. Official records are available in the connected application.</p>
             <button className="dls-button" type="button" onClick={() => roll.current.close()}>Close</button>
         </dialog>

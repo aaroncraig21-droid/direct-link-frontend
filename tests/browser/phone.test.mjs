@@ -54,7 +54,7 @@ async function fits(page, width) {
 }
 
 for (const [width, height] of [[320, 690], [360, 780], [384, 824], [412, 915]]) {
-    test(width + "px • six offline exercises, touch, rotation, reduced height and reset", async t => {
+    test(width + "px • seven offline exercises, touch, rotation, reduced height and reset", async t => {
         const context = await browser.newContext({
             viewport: { width, height }, isMobile: true, hasTouch: true, serviceWorkers: "block",
         });
@@ -141,13 +141,29 @@ for (const [width, height] of [[320, 690], [360, 780], [384, 824], [412, 915]]) 
         await button(content, "Retry publication").tap();
         await text(content, "Your office update is published.");
         assert.equal(await content.getByText(/Revision 1/).count(), 1);
-        await button(page, "Flag issue").tap();
-        await text(page, "6 of 6 reviewed · 1 flagged");
         await next();
-        await text(page, "6 of 6 reviewed · 0 flagged");
+        const samples = page.getByLabel("Sample outside the closed pilot");
+        for (const [sample, totals, score] of [
+            ["4", [], null], ["5", ["5", "3", "1", "1"], "75% aligned"],
+            ["6", ["6", "4", "1", "1"], "80% aligned"], ["late", ["5", "3", "1", "1"], null],
+        ]) {
+            await samples.selectOption(sample);
+            await text(content, "Fixture Member · Yea");
+            await text(content, score ?? "Alignment requires at least 5 district participants before the vote.");
+            assert.deepEqual(await content.locator("dd").allTextContents(), totals);
+            if (!score) assert.doesNotMatch(await content.innerText(), /% aligned/);
+            await fits(page, width);
+        }
+        await content.getByRole("link", { name: "View House Clerk roll call" }).tap();
+        await text(page, "House · Fixture Member voted Yea.");
+        await button(page, "Close").tap();
+        await button(page, "Flag issue").tap();
+        await text(page, "7 of 7 reviewed · 1 flagged");
+        await next();
+        await text(page, "7 of 7 reviewed · 0 flagged");
         await button(page, "Start over").tap();
         await button(page, "Clear practice data").tap();
-        await text(page, "0 of 6 reviewed · 0 flagged");
+        await text(page, "0 of 7 reviewed · 0 flagged");
         await page.locator("#exercise").selectOption("4");
         await button(content, "Submit response").waitFor();
         assert.equal(await note.inputValue(), "");

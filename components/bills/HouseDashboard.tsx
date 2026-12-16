@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { SenateOverview, type SenateFeed } from "./SenateDashboard";
 import { apiGet } from "@/lib/api";
-import { billPath, formatBillDate } from "@/lib/bills";
+import { billPath, formatBillDate, officeMinimum } from "@/lib/bills";
 
 interface FloorBill {
     external_id: string | null;
@@ -130,7 +130,7 @@ interface DistrictBill {
 }
 
 export function RepresentativeFeedback() {
-    const { data, failed } = useFeed<SenateFeed | { district: string | null; items: DistrictBill[]; withheld?: "pilot" }>("/representative/feedback");
+    const { data, failed } = useFeed<SenateFeed | { district: string | null; items: DistrictBill[]; minimum?: number; withheld?: "pilot" }>("/representative/feedback");
     if (failed || !data) return (
         <section className="dls-card lg:col-span-2">
             <h2>Constituent feedback</h2>
@@ -138,6 +138,8 @@ export function RepresentativeFeedback() {
         </section>
     );
     if ("chamber" in data) return <SenateOverview data={data} />;
+    const minimum = officeMinimum(data.minimum);
+    const bills = data.withheld ? [] : data.items.filter(item => item.totals?.total_responses >= minimum);
     return <>
         <section className="dls-card dls-priority" aria-labelledby="district-feedback">
             <h2 id="district-feedback">District feedback</h2>
@@ -146,12 +148,13 @@ export function RepresentativeFeedback() {
                 : (
                     <>
                         <p className="dls-muted mt-2 text-sm">{data.district} · Bills with the most participating constituents</p>
-                        {data.items.length === 0 ? <p className="mt-3 text-sm">No constituents in this district have shared a bill position yet.</p> : (
+                        <p className="dls-muted mt-1 text-sm">Each bill needs at least {minimum} district participants to appear.</p>
+                        {bills.length === 0 ? <p className="mt-3 text-sm">No bills meet the minimum yet.</p> : (
                             <ul className="mt-2 divide-y">
-                                {data.items.map(({ external_id, title, totals }) => (
+                                {bills.map(({ external_id, title, totals }) => (
                                     <li key={external_id} className="py-2 text-sm">
                                         <Link className="dls-link inline-flex min-h-11 items-center" href={"/dashboard" + billPath(external_id)}>{title}</Link>
-                                        <p>{totals.total_responses} {totals.total_responses === 1 ? "participant" : "participants"}</p>
+                                        <p>{totals.total_responses} participants</p>
                                         <p className="dls-muted">Support {totals.support} · Oppose {totals.oppose} · Undecided {totals.neutral}</p>
                                     </li>
                                 ))}
