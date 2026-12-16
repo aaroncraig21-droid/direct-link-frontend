@@ -1,0 +1,38 @@
+{
+  "district": "TN-06",
+  "office_update": {
+    "intent": "NAY",
+    "member_id": "T000101",
+    "member_name": "Fixture Member",
+    "published_at": "2026-06-01T14:59:59.999999+00:00",
+    "revision": 1,
+    "statement": "The sample funding provision is unresolved."
+  },
+  "official_vote": {
+    "choice": "Yea",
+    "cutoff_at": "2026-06-01T15:00:00+00:00",
+    "recorded_at": "2026-06-01",
+    "representative_id": "T000101",
+    "representative_name": "Fixture Member",
+    "source": "https://clerk.house.gov/Votes/202691"
+  },
+  "pre_vote": {
+    "alignment_percent": 77.8,
+    "decided": 9,
+    "district_result": "aligned",
+    "matched": 7,
+    "neutral": 1,
+    "oppose": 2,
+    "personal_choice": "YAY",
+    "personal_match": true,
+    "support": 7,
+    "total_responses": 10
+  },
+  "stated_intent": "NAY",
+  "totals": {
+    "neutral": 1,
+    "oppose": 3,
+    "support": 6,
+    "total_responses": 10
+  }
+}

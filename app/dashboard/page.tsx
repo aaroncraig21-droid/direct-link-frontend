@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useContext, useEffect, useState } from "react";
 
-import { DistrictFeedback, HouseFloorSchedule, HouseRollAlerts } from "@/components/bills/HouseDashboard";
+import { RepresentativeFeedback, HouseFloorSchedule, HouseRollAlerts } from "@/components/bills/HouseDashboard";
 import { DashboardRole } from "@/lib/dashboard-role";
 import { apiGet } from "@/lib/api";
 import { type Bill, type BillFeedResponse, billPath } from "@/lib/bills";
@@ -25,10 +25,10 @@ export default function DashboardOverview() {
         <div className="mx-auto max-w-5xl space-y-5">
             <h1>{role === "representative" ? "Representative dashboard" : "Your dashboard"}</h1>
             <div className="grid items-start gap-4 lg:grid-cols-2">
-                {role === "representative" && <DistrictFeedback />}
-                <HouseFloorSchedule />
+                {role === "representative" && <RepresentativeFeedback />}
+                {role === "constituent" && <HouseFloorSchedule />}
                 {role === "constituent" && <HouseRollAlerts />}
-                <section className="dls-card" aria-labelledby="recent-bills">
+                <section className={role === "representative" ? "dls-card lg:col-span-2" : "dls-card"} aria-labelledby="recent-bills">
                     <h2 id="recent-bills">Recent bills</h2>
                     {loadError ? <p className="dls-muted mt-2 text-sm" role="status">Unable to load recent bills.</p>
                         : !bills ? <p className="dls-muted mt-2 text-sm" role="status">Loading recent bills…</p>

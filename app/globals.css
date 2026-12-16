@@ -230,3 +230,10 @@
 
 .dls-responses { background: var(--dls-tint); }
 .dls-site input[type="radio"], .dls-site input[type="checkbox"] { accent-color: var(--dls-purple); }
+
+/* Long public bill titles and unbroken answers must fit phone and split-screen widths. */
+.dls-dashboard :is(h1, h2, h3, h4, p, dt, dd, legend, .dls-link, .dls-eyebrow) {
+  overflow-wrap: anywhere;
+}
+.dls-dashboard fieldset { min-inline-size: 0; }
+.dls-dashboard textarea { max-width: 100%; }

@@ -82,6 +82,7 @@ function BillDetailView({ billId, roll }: { billId: string; roll: string | null 
                             compareDistrict={isConstituent}
                             roll={isConstituent ? roll : null}
                             representative={detail?.role === "representative"}
+                            editOffice={detail?.role === "representative"}
                         />
                     </section>
                 </>
