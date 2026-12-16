@@ -34,7 +34,7 @@ export default function BillsPage() {
         <div className="mx-auto max-w-5xl space-y-4">
             <header>
                 <h1>Bills feed</h1>
-                <p className="dls-muted mt-2">{role === "representative" ? "Review legislation and district feedback." : "Review legislation and share your position."}</p>
+                <p className="dls-muted mt-2">{role === "representative" ? "Review legislation and constituent feedback." : "Review legislation and share your position."}</p>
             </header>
             {loading && <p className="dls-muted text-sm" role="status">Loading bills…</p>}
             {error && <p className="rounded-md bg-red-50 p-4 text-sm text-red-800" role="alert">{error}</p>}
@@ -59,10 +59,14 @@ export default function BillsPage() {
                                     </Link>
                                     <button type="button" onClick={() => setExpanded(isExpanded ? null : id)}
                                         aria-expanded={isExpanded} className="dls-link min-h-11 text-left text-sm">
-                                        {isExpanded ? "Hide positions" : role === "representative" ? "View district feedback" : "View positions and respond"}
+                                        {isExpanded ? "Hide feedback" : role === "representative" ? "View constituent feedback" : "View positions and respond"}
                                     </button>
                                 </div>
-                                <BillPositions externalId={id} canRespond={role === "constituent"} active={isExpanded} representative={role === "representative"} />
+                                {(role !== "representative" || isExpanded) && (
+                                    <BillPositions externalId={id} canRespond={role === "constituent"}
+                                        compareDistrict={role === "constituent"} active={isExpanded}
+                                        representative={role === "representative"} />
+                                )}
                             </li>
                         );
                     })}

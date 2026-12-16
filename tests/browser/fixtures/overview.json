@@ -1,0 +1,19 @@
+{
+  "chamber": "senate",
+  "items": [
+    {
+      "external_id": "119-HR-77",
+      "title": "Sample bill",
+      "totals": {
+        "neutral": 2,
+        "oppose": 5,
+        "support": 8,
+        "total_responses": 15
+      }
+    }
+  ],
+  "member_id": "S901",
+  "member_name": "One Sample",
+  "minimum": 5,
+  "state": "TN"
+}

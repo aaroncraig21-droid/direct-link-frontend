@@ -1,0 +1,41 @@
+{
+  "active": true,
+  "chamber": "senate",
+  "current": {
+    "districts": null,
+    "totals": {
+      "neutral": 0,
+      "oppose": 0,
+      "support": 6,
+      "total_responses": 6
+    }
+  },
+  "member_id": "S901",
+  "member_name": "One Sample",
+  "minimum": 5,
+  "passage": {
+    "congress": 119,
+    "cutoff_at": "2026-05-22T15:00:00+00:00",
+    "districts": null,
+    "number": 18,
+    "senators": [
+      {
+        "choice": "Yea",
+        "member_id": "S901",
+        "name": "One Sample",
+        "score": null
+      },
+      {
+        "choice": "Nay",
+        "member_id": "S902",
+        "name": "Two Sample",
+        "score": null
+      }
+    ],
+    "session": 2,
+    "source": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00018.htm",
+    "totals": null
+  },
+  "state": "TN",
+  "updates": []
+}

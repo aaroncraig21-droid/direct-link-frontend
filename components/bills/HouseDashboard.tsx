@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { SenateOverview, type SenateFeed } from "./SenateDashboard";
 import { apiGet } from "@/lib/api";
-import { billPath, formatBillDate } from "@/lib/bills";
+import { billPath, formatBillDate, officeMinimum } from "@/lib/bills";
 
 interface FloorBill {
     external_id: string | null;
@@ -30,12 +31,12 @@ interface RollAlert {
 
 function useFeed<T>(path: string) {
     const [data, setData] = useState<T | null>(null);
-    const [failed, setFailed] = useState(false);
+    const [failed, setFailed] = useState("");
     useEffect(() => {
         let active = true;
         apiGet<T>(path)
             .then((payload) => { if (active) setData(payload); })
-            .catch(() => { if (active) setFailed(true); });
+            .catch((error: unknown) => { if (active) setFailed(error instanceof Error ? error.message : "Unable to load feedback."); });
         return () => { active = false; };
     }, [path]);
     return { data, failed };
@@ -128,23 +129,32 @@ interface DistrictBill {
     totals: { total_responses: number; support: number; oppose: number; neutral: number };
 }
 
-export function DistrictFeedback() {
-    const { data, failed } = useFeed<{ district: string | null; items: DistrictBill[] }>("/representative/feedback");
-    return (
+export function RepresentativeFeedback() {
+    const { data, failed } = useFeed<SenateFeed | { district: string | null; items: DistrictBill[]; minimum?: number; withheld?: "pilot" }>("/representative/feedback");
+    if (failed || !data) return (
+        <section className="dls-card lg:col-span-2">
+            <h2>Constituent feedback</h2>
+            <p role="status" className="mt-2 text-sm">{failed || "Loading feedback…"}</p>
+        </section>
+    );
+    if ("chamber" in data) return <SenateOverview data={data} />;
+    const minimum = officeMinimum(data.minimum);
+    const bills = data.withheld ? [] : data.items.filter(item => item.totals?.total_responses >= minimum);
+    return <>
         <section className="dls-card dls-priority" aria-labelledby="district-feedback">
             <h2 id="district-feedback">District feedback</h2>
-            {failed ? <p role="status" className="mt-2 text-sm">Unable to load district feedback.</p>
-                : !data ? <p role="status" className="mt-2 text-sm">Loading district feedback…</p>
+            {data.withheld === "pilot" ? <p className="dls-muted mt-2 text-sm">Response totals and rankings are private during the closed pilot.</p>
                 : !data.district ? <p className="dls-muted mt-2 text-sm">District feedback is available for accounts with a U.S. House district on file.</p>
                 : (
                     <>
                         <p className="dls-muted mt-2 text-sm">{data.district} · Bills with the most participating constituents</p>
-                        {data.items.length === 0 ? <p className="mt-3 text-sm">No constituents in this district have shared a bill position yet.</p> : (
+                        <p className="dls-muted mt-1 text-sm">Each bill needs at least {minimum} district participants to appear.</p>
+                        {bills.length === 0 ? <p className="mt-3 text-sm">No bills meet the minimum yet.</p> : (
                             <ul className="mt-2 divide-y">
-                                {data.items.map(({ external_id, title, totals }) => (
+                                {bills.map(({ external_id, title, totals }) => (
                                     <li key={external_id} className="py-2 text-sm">
                                         <Link className="dls-link inline-flex min-h-11 items-center" href={"/dashboard" + billPath(external_id)}>{title}</Link>
-                                        <p>{totals.total_responses} {totals.total_responses === 1 ? "participant" : "participants"}</p>
+                                        <p>{totals.total_responses} participants</p>
                                         <p className="dls-muted">Support {totals.support} · Oppose {totals.oppose} · Undecided {totals.neutral}</p>
                                     </li>
                                 ))}
@@ -153,5 +163,6 @@ export function DistrictFeedback() {
                     </>
                 )}
         </section>
-    );
+        <HouseFloorSchedule />
+    </>;
 }

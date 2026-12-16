@@ -1,0 +1,110 @@
+{
+  "active": true,
+  "chamber": "senate",
+  "current": {
+    "districts": [
+      {
+        "district": "TN-06",
+        "totals": {
+          "neutral": 1,
+          "oppose": 2,
+          "support": 7,
+          "total_responses": 10
+        }
+      },
+      {
+        "district": "TN-07",
+        "totals": {
+          "neutral": 1,
+          "oppose": 3,
+          "support": 1,
+          "total_responses": 5
+        }
+      }
+    ],
+    "totals": {
+      "neutral": 2,
+      "oppose": 5,
+      "support": 8,
+      "total_responses": 15
+    }
+  },
+  "member_id": "S901",
+  "member_name": "One Sample",
+  "minimum": 5,
+  "passage": {
+    "congress": 119,
+    "cutoff_at": "2026-05-22T15:00:00+00:00",
+    "districts": [
+      {
+        "district": "TN-06",
+        "totals": {
+          "neutral": 1,
+          "oppose": 3,
+          "support": 6,
+          "total_responses": 10
+        }
+      },
+      {
+        "district": "TN-07",
+        "totals": {
+          "neutral": 1,
+          "oppose": 3,
+          "support": 1,
+          "total_responses": 5
+        }
+      }
+    ],
+    "number": 18,
+    "senators": [
+      {
+        "choice": "Yea",
+        "member_id": "S901",
+        "name": "One Sample",
+        "office_update": {
+          "intent": "NAY",
+          "member_id": "S901",
+          "member_name": "One Sample",
+          "published_at": "2026-05-22T14:50:00.000000+00:00",
+          "revision": 1,
+          "statement": "I want the funding question resolved before passage."
+        },
+        "score": {
+          "alignment_percent": 53.8,
+          "decided": 13,
+          "district_result": "aligned",
+          "matched": 7
+        }
+      },
+      {
+        "choice": "Nay",
+        "member_id": "S902",
+        "name": "Two Sample",
+        "office_update": {
+          "intent": "NAY",
+          "member_id": "S902",
+          "member_name": "Two Sample",
+          "published_at": "2026-05-22T14:50:00.000000+00:00",
+          "revision": 1,
+          "statement": "The proposed timeline is too short."
+        },
+        "score": {
+          "alignment_percent": 46.2,
+          "decided": 13,
+          "district_result": "differed",
+          "matched": 6
+        }
+      }
+    ],
+    "session": 2,
+    "source": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00018.htm",
+    "totals": {
+      "neutral": 2,
+      "oppose": 6,
+      "support": 7,
+      "total_responses": 15
+    }
+  },
+  "state": "TN",
+  "updates": []
+}

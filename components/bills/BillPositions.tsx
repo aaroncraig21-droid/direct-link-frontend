@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { OfficeEditorPanel, OfficeStatement, type OfficePublication } from "./OfficeUpdate";
+import { SenateBillPanel, type SenateDetail } from "./SenateDashboard";
 import { apiGet, apiPost } from "@/lib/api";
-import { billPath, formatBillDate, positionLabels as labels, type Position } from "@/lib/bills";
+import { billPath, formatBillDate, officeMinimum, positionLabels as labels, type Position } from "@/lib/bills";
 
 interface Sentiment {
     total_responses: number;
@@ -15,7 +17,10 @@ interface Sentiment {
 
 interface DistrictComparison {
     district: string | null;
+    withheld?: "pilot";
+    minimum?: number;
     archived?: boolean;
+    upcoming?: boolean;
     district_confirmation_required?: boolean;
     totals: Sentiment | null;
     official_vote: {
@@ -26,13 +31,17 @@ interface DistrictComparison {
         source: string;
     } | null;
     stated_intent: string | null;
+    office_update?: OfficePublication;
     senate?: {
         state: string;
-        passage: {
+        updates?: OfficePublication[];
+        passage: null | {
             source: string;
             cutoff_at: string;
             senators: Array<{
                 name: string;
+                member_id?: string;
+                office_update?: OfficePublication;
                 choice: string;
                 pre_vote: Sentiment & {
                     personal_choice: Position | null;
@@ -44,7 +53,7 @@ interface DistrictComparison {
             }>;
         };
     };
-    pre_vote?: Sentiment & {
+    pre_vote?: null | Sentiment & {
         personal_choice?: Position | null;
         personal_match?: boolean | null;
         district_result: "aligned" | "differed" | "tie" | "no_decided" | "no_binary_vote";
@@ -76,6 +85,7 @@ export function BillPositions({
     compareDistrict = false,
     roll = null,
     representative = false,
+    editOffice = false,
 }: {
     externalId: string;
     canRespond: boolean;
@@ -83,17 +93,24 @@ export function BillPositions({
     compareDistrict?: boolean;
     roll?: string | null;
     representative?: boolean;
+    editOffice?: boolean;
 }) {
     const path = billPath(externalId);
     const districtView = compareDistrict || representative;
     let summaryPath = path + "/positions";
     if (representative) summaryPath = "/representative/feedback/" + encodeURIComponent(externalId);
     else if (compareDistrict) summaryPath = path + "/district-comparison" + (roll !== null ? "?roll=" + encodeURIComponent(roll) : "");
-    const [summary, setSummary] = useState<Sentiment | DistrictComparison | null>(null);
+    const [summary, setSummary] = useState<Sentiment | DistrictComparison | SenateDetail | null>(null);
+    const [published, setPublished] = useState<OfficePublication | null>(null);
+    const [summaryVersion, setSummaryVersion] = useState(0);
     const comparison = summary && "totals" in summary ? summary : null;
-    const sentiment = summary && "totals" in summary ? summary.totals : summary;
+    const minimum = officeMinimum(comparison?.minimum);
+    const current = summary && "chamber" in summary ? null : summary && "totals" in summary ? summary.totals : summary;
+    const sentiment = !representative || (comparison?.district && current && current.total_responses >= minimum)
+        ? current : null;
     const officialVote = comparison?.official_vote;
-    const historical = comparison?.pre_vote;
+    const historical = comparison?.pre_vote && (!representative || comparison.pre_vote.total_responses >= minimum)
+        ? comparison.pre_vote : null;
     const historicalRegion = useRef<HTMLElement>(null);
     const hasHistory = Boolean(historical);
     useEffect(() => {
@@ -104,7 +121,7 @@ export function BillPositions({
     const isArchive = Boolean(comparison?.archived);
     const needsDistrict = Boolean(comparison?.district_confirmation_required);
     const responseHeading = isArchive ? "Archived comparison" : districtView ? "District responses" : "Constituent responses";
-    const [loadError, setLoadError] = useState(false);
+    const [loadError, setLoadError] = useState("");
     const [draft, setDraft] = useState<Position | null>(null);
     const [saved, setSaved] = useState<Position | null>();
     const [positionError, setPositionError] = useState(false);
@@ -116,16 +133,16 @@ export function BillPositions({
     useEffect(() => {
         if (!active) return;
         let current = true;
-        apiGet<Sentiment | DistrictComparison>(summaryPath)
+        apiGet<Sentiment | DistrictComparison | SenateDetail>(summaryPath)
             .then((totals) => {
                 if (current) {
                     setSummary(totals);
-                    setLoadError(false);
+                    setLoadError("");
                 }
             })
-            .catch(() => { if (current) setLoadError(true); });
+            .catch((error: unknown) => { if (current) setLoadError(error instanceof Error ? error.message : "Feedback is unavailable."); });
         return () => { current = false; };
-    }, [active, summaryPath]);
+    }, [active, summaryPath, summaryVersion]);
 
     useEffect(() => {
         if (!active || !canRespond || saved !== undefined) return;
@@ -145,10 +162,10 @@ export function BillPositions({
             setSaved(selected);
             setDraft(null);
             try {
-                setSummary(await apiGet<Sentiment | DistrictComparison>(summaryPath));
-                setLoadError(false);
+                setSummary(await apiGet<Sentiment | DistrictComparison | SenateDetail>(summaryPath));
+                setLoadError("");
             } catch {
-                setLoadError(true);
+                setLoadError("Feedback is unavailable.");
             }
         } catch (error) {
             setSaveError(error instanceof Error ? error.message : "Unable to save your position.");
@@ -156,6 +173,29 @@ export function BillPositions({
             setSaving(false);
         }
     };
+
+    const reload = () => {
+        setPublished(null);
+        setSummary(null);
+        setLoadError("");
+        setSummaryVersion(version => version + 1);
+    };
+
+    if (!active && (representative || comparison?.upcoming)) return null;
+    if (comparison?.upcoming) return (
+        <p className="dls-muted border-t pt-4 text-sm">This bill belongs to a future Congress. Positions open once that Congress begins.</p>
+    );
+    if (representative && loadError) return (
+        <section className="border-t pt-4 text-sm">
+            <p role="alert">{loadError}</p>
+            <button type="button" onClick={reload} className="dls-link min-h-11">Retry feedback</button>
+        </section>
+    );
+    if (representative && !summary) return <p role="status" className="dls-muted text-sm">Loading office feedback…</p>;
+    if (summary && "chamber" in summary) return representative ? (
+        <SenateBillPanel data={summary} externalId={externalId} editOffice={editOffice}
+            published={published} onPublish={setPublished} onReload={reload} />
+    ) : null;
 
     return (
         <div hidden={!active} className="space-y-4 border-t pt-4">
@@ -166,10 +206,12 @@ export function BillPositions({
                         <p className="dls-muted mt-1 text-sm" role="status">
                             {districtView ? "District comparison is unavailable." : "Response totals are unavailable."}
                         </p>
+                    ) : comparison?.withheld === "pilot" ? (
+                        <p className="dls-muted mt-1 text-sm">The closed pilot keeps district results and alignment scores private.</p>
                     ) : isArchive ? (
                         <p className="dls-muted mt-1 text-sm">{comparison?.district
                             ? `This comparison uses ${comparison.district}, your district at the time of the roll call.`
-                            : "We don’t have a verified district for your response at the time of this roll call."}</p>
+                            : "No eligible House comparison is available for this bill."}</p>
                     ) : sentiment ? (
                         <>
                             {comparison?.district && <p className="dls-muted mt-1 text-sm">{comparison.district} · Current D.L.S. responses</p>}
@@ -180,6 +222,8 @@ export function BillPositions({
                                 <div className="flex justify-between gap-2"><dt>Undecided</dt><dd>{sentiment.neutral}</dd></div>
                             </dl>
                         </>
+                    ) : representative && comparison?.district ? (
+                        <p className="dls-muted mt-2 text-sm">{comparison.district} · Current results require at least {minimum} district participants.</p>
                     ) : comparison && representative ? (
                         <p className="mt-2 text-sm">A U.S. House district is required on the representative account to display feedback.</p>
                     ) : comparison ? (
@@ -198,11 +242,17 @@ export function BillPositions({
                                 <a href={officialVote.source} className="dls-link inline-flex min-h-11 items-center text-sm">View House Clerk roll call</a>
                             </>
                         ) : <p className="dls-muted mt-1 text-sm">House passage vote unavailable in D.L.S.</p>}
-                        {!isArchive && <p className="mt-2 text-sm"><strong>Stated intent</strong> · {intentChoice ? labels[intentChoice] : (intent || "Unavailable in D.L.S.")}</p>}
+                        {!isArchive && !officialVote && !published && !comparison.office_update && intent && <p className="mt-2 text-sm"><strong>Previously listed intent</strong> · {intentChoice ? labels[intentChoice] : intent}</p>}
                     </section>
                 )}
             </div>
-            {officialVote && !loadError && (
+            {comparison?.district && !loadError && (
+                <OfficeStatement update={(!officialVote && published) || comparison.office_update} voted={Boolean(officialVote)} />
+            )}
+            {representative && editOffice && (
+                <OfficeEditorPanel externalId={externalId} onPublish={setPublished} onReload={reload} />
+            )}
+            {officialVote && !comparison?.withheld && !loadError && (
                 <section id="pre-vote" tabIndex={-1} ref={historicalRegion} aria-label="Before the House vote" className="space-y-2 border-t pt-4 text-sm">
                     <h3>Before the House vote</h3>
                     {historical ? (
@@ -222,10 +272,12 @@ export function BillPositions({
                             )}
                             <p className="dls-muted">Counts use the last timestamped position before the Clerk’s recorded minute.</p>
                         </>
+                    ) : representative && officialVote.cutoff_at ? (
+                        <p className="dls-muted">Alignment requires at least {minimum} district participants before the vote.</p>
                     ) : <p className="dls-muted">Pre-vote alignment is unavailable without a verified roll-call time.</p>}
                 </section>
             )}
-            {comparison?.district && !representative && !roll && !loadError && (
+            {(comparison?.district || comparison?.senate?.passage) && !representative && !roll && !loadError && (
                 <section aria-label="Senate passage vote" className="space-y-3 border-t pt-4 text-sm">
                     <h3>Senate passage vote</h3>
                     {comparison.senate?.passage ? (
@@ -234,10 +286,10 @@ export function BillPositions({
                             <a href={comparison.senate.passage.source} className="dls-link inline-flex min-h-11 items-center">View official Senate roll call</a>
                             {comparison.senate.passage.senators.length === 0 && <p>No Senate vote records for this state.</p>}
                             <div className="grid gap-3 sm:grid-cols-2">
-                                {comparison.senate.passage.senators.map(({name, choice, pre_vote}) => (
-                                    <article key={name} className="dls-responses space-y-1 rounded-md p-3">
+                                {comparison.senate.passage.senators.map(({name, member_id, choice, pre_vote, office_update}) => (
+                                    <article key={member_id ?? name} className="dls-responses space-y-1 rounded-md p-3">
                                         <h4 className="font-semibold">{name} · {choice}</h4>
-                                        <p>Your pre-vote position: {pre_vote.personal_choice ? labels[pre_vote.personal_choice] : "No eligible response"}</p>
+                                        <p>Your pre-vote position · {pre_vote.personal_choice ? labels[pre_vote.personal_choice] : "No eligible response"}</p>
                                         {typeof pre_vote.personal_match === "boolean" && (
                                             <p>{pre_vote.personal_match ? "Your position matched this senator’s vote." : "Your position differed from this senator’s vote."}</p>
                                         )}
@@ -246,12 +298,18 @@ export function BillPositions({
                                         {pre_vote.alignment_percent !== null ? (
                                             <p>{pre_vote.alignment_percent}% aligned · {pre_vote.matched} of {pre_vote.decided} participants who chose Support or Oppose.</p>
                                         ) : <p>No alignment score for this vote.</p>}
+                                        <OfficeStatement update={office_update} voted chamber="Senate" />
                                     </article>
                                 ))}
                             </div>
-                            <p className="dls-muted">Counts use the last timestamped response before the Senate’s recorded minute. These are D.L.S. responses, not a statewide poll.</p>
+                            <p className="dls-muted">Counts use the last timestamped response before the Senate’s recorded minute. Only D.L.S. participants are represented.</p>
                         </>
-                    ) : <p className="dls-muted">No verified Senate passage vote is available in D.L.S.</p>}
+                    ) : <>
+                        <p className="dls-muted">No verified Senate passage vote is available in D.L.S.</p>
+                        {comparison.senate?.updates?.map(update => (
+                            <OfficeStatement key={update.member_id} update={update} chamber="Senate" voted={false} />
+                        ))}
+                    </>}
                 </section>
             )}
             {isArchive ? (

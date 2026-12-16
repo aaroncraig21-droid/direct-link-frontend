@@ -1,5 +1,15 @@
 const API_DEFAULT_BASE_URL = "http://localhost:5000/api/v1";
 
+export class ApiRequestError extends Error {
+    readonly status: number;
+
+    constructor(status: number, message: string) {
+        super(message);
+        this.name = "ApiRequestError";
+        this.status = status;
+    }
+}
+
 let csrfToken: string | null = null;
 let csrfTokenPromise: Promise<string> | null = null;
 
@@ -30,7 +40,7 @@ async function getCsrfToken(): Promise<string> {
     if (!csrfTokenPromise) {
         csrfTokenPromise = fetch(resolveApiUrl("/auth/csrf"), { credentials: "include" })
             .then(async (response) => {
-                if (!response.ok) throw new Error(`Unable to prepare a secure request: ${response.status}`);
+                if (!response.ok) throw new ApiRequestError(response.status, `Unable to prepare a secure request: ${response.status}`);
                 const payload = await response.json() as { csrf_token?: string };
                 if (!payload.csrf_token) throw new Error("The server did not provide a CSRF token.");
                 csrfToken = payload.csrf_token;
@@ -88,7 +98,7 @@ export async function apiPost<T>(endpoint: string, data: Record<string, unknown>
         body: JSON.stringify(data),
     }, token);
     const response = await fetch(resolveApiUrl(endpoint), init);
-    if (!response.ok) throw new Error(await errorMessage(response, "POST", endpoint));
+    if (!response.ok) throw new ApiRequestError(response.status, await errorMessage(response, "POST", endpoint));
     if (endpoint === "/auth/login" || endpoint === "/auth/logout" || endpoint === "/auth/recovery/complete") clearAuthToken();
     return response.json() as Promise<T>;
 }

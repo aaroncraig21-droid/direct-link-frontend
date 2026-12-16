@@ -18,6 +18,11 @@ export function billPath(externalId: string) {
     return "/bills/" + encodeURIComponent(externalId);
 }
 
+// Older House responses omitted the minimum. Never lower the office floor on stale data.
+export function officeMinimum(value?: number) {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 5 ? value : 5;
+}
+
 const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
 export function formatBillDate(value?: string | null) {
